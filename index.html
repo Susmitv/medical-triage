@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Medical Triage</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans flex h-screen overflow-hidden">
+
+    <aside class="w-64 bg-slate-900 text-white flex flex-col">
+        <div class="p-6 text-center border-b border-slate-700">
+            <h1 class="text-2xl font-bold text-blue-400"><i class="fas fa-hospital-user mr-2"></i>MediCore</h1>
+            <p class="text-xs text-slate-400 mt-1">Smart Triage System</p>
+        </div>
+        <nav class="flex-1 p-4 space-y-2">
+            <button onclick="switchPage('dashboard')" class="w-full flex items-center p-3 rounded-lg hover:bg-slate-800 transition-colors text-left font-medium"><i class="fas fa-home w-6"></i> Dashboard</button>
+            <button onclick="switchPage('add-patient')" class="w-full flex items-center p-3 rounded-lg hover:bg-slate-800 transition-colors text-left font-medium"><i class="fas fa-user-plus w-6"></i> Register Patient</button>
+            <button onclick="switchPage('analytics')" class="w-full flex items-center p-3 rounded-lg hover:bg-slate-800 transition-colors text-left font-medium"><i class="fas fa-chart-pie w-6"></i> Analytics</button>
+        </nav>
+    </aside>
+
+    <main class="flex-1 flex flex-col overflow-y-auto">
+        <header class="bg-white shadow-sm p-4 flex justify-between items-center">
+            <h2 id="page-title" class="text-xl font-bold text-gray-700">Dashboard</h2>
+            <div class="flex items-center space-x-3">
+                <span class="text-sm font-bold text-red-500"><i class="fas fa-robot mr-1"></i> AI Support Active</span>
+            </div>
+        </header>
+
+        <div class="p-8">
+            <div id="page-dashboard" class="page-section">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold">Priority Patient Queue</h3>
+                    <button onclick="loadPatients()" class="bg-blue-50 hover:bg-blue-100 text-blue-600 px-4 py-2 rounded-lg text-sm font-medium transition"><i class="fas fa-sync-alt mr-2"></i>Refresh</button>
+                </div>
+                <div id="patientListContainer" class="space-y-4"></div>
+            </div>
+
+            <div id="page-add-patient" class="page-section hidden max-w-2xl mx-auto">
+                <div class="bg-white p-8 rounded-xl shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold mb-6 border-b pb-2">New Patient Intake Form</h3>
+                    <form id="patientForm" class="space-y-5">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><label class="block text-sm font-medium text-gray-700 mb-1">Full Name</label><input type="text" id="name" required class="w-full px-4 py-2 border rounded-lg"></div>
+                            <div><label class="block text-sm font-medium text-gray-700 mb-1">Age</label><input type="number" id="age" required class="w-full px-4 py-2 border rounded-lg"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Gender</label>
+                                <select id="gender" required class="w-full px-4 py-2 border rounded-lg bg-white">
+                                    <option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div><label class="block text-sm font-medium text-gray-700 mb-1">Phone Number</label><input type="tel" id="contact" required class="w-full px-4 py-2 border rounded-lg"></div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Presenting Symptoms</label>
+                            <textarea id="symptoms" rows="4" required placeholder="Describe in detail..." class="w-full px-4 py-2 border rounded-lg"></textarea>
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors">
+                            Submit for Smart Triage
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div id="page-analytics" class="page-section hidden">
+                <h3 class="text-lg font-semibold mb-6">System Reports</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 border-l-4 border-l-blue-500">
+                        <p class="text-sm text-gray-500 font-medium">Total Processed</p>
+                        <p id="stat-total" class="text-4xl font-bold text-gray-800 mt-2">0</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 border-l-4 border-l-red-500">
+                        <p class="text-sm text-gray-500 font-medium">Level 1 Criticals</p>
+                        <p id="stat-critical" class="text-4xl font-bold text-gray-800 mt-2">0</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000';
+
+        function switchPage(pageId) {
+            document.querySelectorAll('.page-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById('page-' + pageId).classList.remove('hidden');
+            const titles = { 'dashboard': 'Dashboard', 'add-patient': 'Register Patient', 'analytics': 'Analytics & Reports' };
+            document.getElementById('page-title').innerText = titles[pageId];
+            if (pageId === 'dashboard') loadPatients();
+            if (pageId === 'analytics') loadAnalytics();
+        }
+
+        document.getElementById('patientForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                name: document.getElementById('name').value,
+                age: parseInt(document.getElementById('age').value),
+                gender: document.getElementById('gender').value,
+                contact: document.getElementById('contact').value,
+                symptoms: document.getElementById('symptoms').value
+            };
+            try {
+                const res = await fetch(`${API_URL}/patients/`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+                });
+                if (res.ok) {
+                    document.getElementById('patientForm').reset();
+                    switchPage('dashboard');
+                }
+            } catch (err) { alert("Server error."); }
+        });
+
+        async function loadPatients() {
+            const container = document.getElementById('patientListContainer');
+            container.innerHTML = '<p class="text-gray-500">Loading...</p>';
+            try {
+                const res = await fetch(`${API_URL}/patients/`);
+                let patients = await res.json();
+                
+                if (patients.length === 0) {
+                    container.innerHTML = '<p class="text-gray-500">No patients in queue.</p>';
+                    return;
+                }
+
+                // COMPLEXITY ADDED: Automatically sort patients so "1 - Critical" is ALWAYS at the top
+                patients.sort((a, b) => a.triage_level.localeCompare(b.triage_level));
+
+                container.innerHTML = '';
+                patients.forEach(p => {
+                    const isCrit = p.triage_level.startsWith('1');
+                    const borderColor = isCrit ? 'border-red-400' : 'border-gray-200';
+                    const headerColor = isCrit ? 'bg-red-50 text-red-800' : 'bg-gray-50 text-gray-700';
+                    const icon = isCrit ? 'fa-ambulance' : 'fa-procedures';
+
+                    // Complex UI Card Design
+                    container.innerHTML += `
+                        <div class="bg-white rounded-xl shadow-sm border-l-4 ${borderColor} overflow-hidden">
+                            <div class="${headerColor} px-4 py-3 border-b border-gray-100 flex justify-between items-center">
+                                <h4 class="font-bold"><i class="fas ${icon} mr-2"></i>${p.name} <span class="text-sm font-normal opacity-75">(${p.age}y, ${p.gender})</span></h4>
+                                <span class="px-3 py-1 bg-white rounded-full text-xs font-bold shadow-sm">${p.triage_level}</span>
+                            </div>
+                            <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <p class="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Reported Symptoms</p>
+                                    <p class="text-gray-800 text-sm">${p.symptoms}</p>
+                                </div>
+                                <div class="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                                    <p class="text-xs text-blue-800 font-bold uppercase tracking-wider mb-1"><i class="fas fa-magic mr-1"></i> Suggested Action</p>
+                                    <p class="text-blue-900 text-sm font-medium">${p.recommended_action}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            } catch (err) { container.innerHTML = '<p class="text-red-500">Connection failed.</p>'; }
+        }
+
+        async function loadAnalytics() {
+            try {
+                const res = await fetch(`${API_URL}/analytics/`);
+                const stats = await res.json();
+                document.getElementById('stat-total').innerText = stats.total_patients;
+                document.getElementById('stat-critical').innerText = stats.critical_cases;
+            } catch (err) {}
+        }
+
+        document.addEventListener('DOMContentLoaded', () => switchPage('dashboard'));
+    </script>
+</body>
+</html>
